@@ -7,7 +7,7 @@ import os
 import shutil
 from types import TracebackType
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from src.baseline import PlainRAGRetriever
 from src.chunker import DeterministicChunker
@@ -41,6 +41,10 @@ class MultiHopGraphRAGSystem:
         *,
         buffer_pool_size: int = 0,
         max_num_threads: int = 0,
+        extractor: Optional[Any] = None,
+        llm_callable: Optional[Callable[[str], str]] = None,
+        hop_checker: Optional[Callable[[str, Sequence[str]], float]] = None,
+        hop_threshold: float = 0.5,
     ) -> None:
         for name, value in (("buffer_pool_size", buffer_pool_size), ("max_num_threads", max_num_threads)):
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -57,7 +61,8 @@ class MultiHopGraphRAGSystem:
 
         self.embedding_provider = embedding_provider or HashProjectionEmbedding(dimension=384)
         self.chunker = DeterministicChunker(min_tokens=256, max_tokens=512, overlap_tokens=64)
-        self.extractor = RuleBasedExtractor()
+        # Any object with extract(chunk) -> ExtractionResult; rule-based by default.
+        self.extractor = extractor or RuleBasedExtractor()
         self.canonicalizer = EntityCanonicalizer(
             embedding_provider=self.embedding_provider,
             similarity_threshold=0.88,
@@ -76,6 +81,8 @@ class MultiHopGraphRAGSystem:
                 vector_store=self.vector_store,
                 embedding_provider=self.embedding_provider,
                 rrf_k=60,
+                hop_checker=hop_checker,
+                hop_threshold=hop_threshold,
             )
 
             self.baseline_retriever = PlainRAGRetriever(
@@ -85,7 +92,7 @@ class MultiHopGraphRAGSystem:
                 top_k=5,
             )
 
-            self.generator = SynthesisGenerator()
+            self.generator = SynthesisGenerator(llm_callable=llm_callable)
             self.evaluation_harness = EvaluationHarness()
 
             self._indexed_chunks: List[Chunk] = []

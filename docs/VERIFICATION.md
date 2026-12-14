@@ -21,6 +21,16 @@ The full test suite was rerun on 31 October 2026 before GitHub publication: 111 
 | Packaging | Wheel builds; a project-local installation imports and renders the report. Final wheel includes the current template. |
 | Documentation | Relative links resolve; the JSON schema matches the runtime report model. |
 
+## MuSiQue evaluation branch (14 December 2026)
+
+Checked on Linux with Python 3.13, without Kuzu or LanceDB installed.
+
+| Check | Observed result |
+| :--- | :--- |
+| New tests that need no database | 26 passed: sampler, threshold choice, error categories, summary, LLM extraction validation and cache, and the prompt fix. |
+| Hop-check tests and the original suite | Not run. They build Kuzu and LanceDB stores, which were not installed. |
+| MuSiQue, Kev, Ollama, LLM extraction, bge-small | Not run. No GPU, and the model and dataset hosts were not reachable from the build environment. |
+
 The rendering checks cover the layout and interactions listed above. They do not constitute a full accessibility audit. Screen-reader behavior and other browsers were not tested.
 
 Streamlit Cloud, Linux, and the live portfolio iframe remain unverified. See the [deployment and integration guide](STREAMLIT.md) for the hosted checks.

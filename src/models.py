@@ -75,6 +75,13 @@ class RetrievalResult(BaseModel):
     graph_chunk_ids: List[str] = Field(default_factory=list)
     vector_chunk_ids: List[str] = Field(default_factory=list)
     fused_scores: dict[str, float] = Field(default_factory=dict)
+    hop_limit_used: int = Field(default=0, ge=0, le=3, description="Deepest traversal searched; 0 for vector-only")
+    hop_check_status: Literal["off", "applied", "unavailable"] = Field(
+        default="off", description="Whether a Kev hop check decided when to stop"
+    )
+    hop_check_probabilities: List[float] = Field(
+        default_factory=list, description="Kev probability after each checked hop"
+    )
 
 
 class SynthesisOutput(BaseModel):

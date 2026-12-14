@@ -80,4 +80,16 @@ Python, NumPy, Streamlit, information retrieval
 - Diagnosed entity-ordering and answer-context errors, then added regression tests for the confirmed defects.
 - Built an interactive app exposing answers, graph paths, and retrieved passages; documented the limits of a three-question synthetic benchmark.
 
+### After the MuSiQue run (not yet run)
+
+Use this version only once `results/musique/summary.md` holds real MuSiQue rows, and copy each number from that file.
+
+**Multi-Hop GraphRAG on MuSiQue | Independent Project**
+
+Python, Kuzu, LanceDB, Kev, Ollama, pytest
+
+- Evaluated graph-and-vector retrieval against a dense baseline on a fixed 150-question MuSiQue test split: all-support recall X% vs Y%, token F1 X% vs Y%.
+- Added a Kev stop check that cut average graph hops from 3.0 to X with the threshold chosen on a separate 50-question dev split to keep recall within one point of the fixed three-hop search.
+- Sorted every wrong answer into extraction, linking, path or answer errors to show where the pipeline fails.
+
 This demonstrates retrieval implementation and evaluation. It does not establish production impact, trained-model development, or performance on a held-out real-world dataset.
