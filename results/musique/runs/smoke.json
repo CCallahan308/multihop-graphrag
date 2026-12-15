@@ -1,0 +1,55 @@
+{
+  "run_name": "smoke",
+  "dataset": "Built-in synthetic smoke test (3 questions)",
+  "dev_questions": 0,
+  "test_questions": 3,
+  "embedding": "Hash projection, 384 dimensions",
+  "extractor": "Rule-based",
+  "extraction_stats": null,
+  "answer_model": null,
+  "kev_threshold": null,
+  "dev_kev_failures": 0,
+  "threshold_rule": "fewest average hops with dev all-support recall within 0.01 of fixed 3 hops",
+  "metrics": {
+    "vector_only": {
+      "questions": 3,
+      "all_support_recall": 1.0,
+      "support_passage_recall": 1.0,
+      "mrr_at_5": 1.0,
+      "exact_match": 0.0,
+      "token_f1": 0.0,
+      "avg_hops": 0.0,
+      "kev_calls_per_query": 0.0,
+      "llm_calls_per_query": 0.0,
+      "llm_fallbacks": 0,
+      "latency_p50_ms": 10.338124000000448,
+      "latency_p95_ms": 12.7114030000115,
+      "kev_cost_per_query_usd": null
+    },
+    "graph_fixed": {
+      "questions": 3,
+      "all_support_recall": 1.0,
+      "support_passage_recall": 1.0,
+      "mrr_at_5": 0.8333333333333334,
+      "exact_match": 1.0,
+      "token_f1": 1.0,
+      "avg_hops": 3.0,
+      "kev_calls_per_query": 0.0,
+      "llm_calls_per_query": 0.0,
+      "llm_fallbacks": 0,
+      "latency_p50_ms": 211.03933700000255,
+      "latency_p95_ms": 214.7043530000019,
+      "kev_cost_per_query_usd": null
+    },
+    "graph_kev_stop": null,
+    "graph_fixed_llm": null,
+    "graph_kev_stop_llm": null
+  },
+  "error_analysis_config": "graph_fixed",
+  "error_categories": {
+    "extraction_miss": 0,
+    "linking_miss": 0,
+    "wrong_path": 0,
+    "answer_error": 0
+  }
+}

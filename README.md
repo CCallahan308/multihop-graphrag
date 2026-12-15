@@ -73,7 +73,9 @@ Each run writes per-question JSONL, a threshold sweep CSV, an error analysis and
 
 ## Smoke test on the built-in examples
 
-The included demonstration uses **11 documents and three synthetic questions**: two two-hop questions and one three-hop question. `python -m evals.run_eval --smoke` runs the same three questions through the new runner.
+The included demonstration uses **11 documents and three synthetic questions**: two two-hop questions and one three-hop question. `python -m evals.run_eval --smoke` runs the same three questions through the new runner. The table below comes from the original shared-corpus run.
+
+The new runner indexes each question with only its own passages, as MuSiQue does (about 20 per question there, 4 here). With so few passages, vector-only retrieves every supporting passage too (all-support recall 100% for both), so the difference shows in the answer: exact match 100% for graph + vector and 0% for vector only, on the same 3 questions. See [results/musique/summary.md](results/musique/summary.md).
 
 | Metric | Graph + vector | Vector baseline |
 | :--- | ---: | ---: |

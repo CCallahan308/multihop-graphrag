@@ -21,14 +21,14 @@ The full test suite was rerun on 31 October 2026 before GitHub publication: 111 
 | Packaging | Wheel builds; a project-local installation imports and renders the report. Final wheel includes the current template. |
 | Documentation | Relative links resolve; the JSON schema matches the runtime report model. |
 
-## MuSiQue evaluation branch (14 December 2026)
+## MuSiQue evaluation branch (15 December 2026)
 
-Checked on Linux with Python 3.13, without Kuzu or LanceDB installed.
+Checked on Linux with Python 3.13 and the pinned versions in `constraints.txt` (Kuzu 0.11.3, LanceDB 0.41.0).
 
 | Check | Observed result |
 | :--- | :--- |
-| New tests that need no database | 26 passed: sampler, threshold choice, error categories, summary, LLM extraction validation and cache, and the prompt fix. |
-| Hop-check tests and the original suite | Not run. They build Kuzu and LanceDB stores, which were not installed. |
+| Full test suite | 166 passed: the original 111 plus 55 new tests for the Kev hop check, LLM extraction, the prompt fix and the MuSiQue tools. |
+| Smoke eval (`python -m evals.run_eval --smoke`) | Ran. 3 questions, per-question stores: all-support recall 100% for both systems; exact match 100% graph + vector vs 0% vector only. |
 | MuSiQue, Kev, Ollama, LLM extraction, bge-small | Not run. No GPU, and the model and dataset hosts were not reachable from the build environment. |
 
 The rendering checks cover the layout and interactions listed above. They do not constitute a full accessibility audit. Screen-reader behavior and other browsers were not tested.
