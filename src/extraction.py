@@ -252,6 +252,15 @@ Provide strictly valid JSON adhering to the schema without introductory or markd
 """
 
 
+def build_extraction_prompt(text: str) -> str:
+    """Fill the passage into the prompt.
+
+    The prompt's JSON examples contain literal braces, so ``str.format`` would
+    raise ``KeyError``; replace the single placeholder instead.
+    """
+    return FEW_SHOT_EXTRACTION_PROMPT.replace("{text}", text, 1)
+
+
 class LLMEntityRelationshipExtractor:
     """Structured LLM extractor using few-shot prompt with automatic fallback."""
 
@@ -268,7 +277,7 @@ class LLMEntityRelationshipExtractor:
         if not self.llm_callable:
             return self.fallback_extractor.extract(chunk)
 
-        prompt = FEW_SHOT_EXTRACTION_PROMPT.format(text=chunk.text)
+        prompt = build_extraction_prompt(chunk.text)
         try:
             raw_response = self.llm_callable(prompt)
             # Find JSON block

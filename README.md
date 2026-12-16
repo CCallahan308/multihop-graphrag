@@ -21,13 +21,13 @@ This project keeps those connections alongside the passage index. It retrieves t
 ## Pipeline
 
 1. Split documents into overlapping passages with deterministic chunk IDs.
-2. Extract entities and relationships with a rule-based parser.
+2. Extract entities and relationships with a rule-based parser, or optionally with a local LLM whose output is validated record by record and cached.
 3. Canonicalize entity names and write graph and vector indexes.
-4. Link query mentions to seed entities and traverse up to three hops.
+4. Link query mentions to seed entities and traverse up to three hops. An optional [Kev](https://github.com/jaredpalmer/kev) check can stop after one or two hops once the evidence answers the question.
 5. Combine graph and vector candidates with reciprocal rank fusion.
 6. Extract an answer span and compare it with the expected answer.
 
-The default run uses deterministic hash-projection embeddings and heuristic answer extraction. It runs without a model download or an API key. Optional model-provider adapters exist in the source; the published example does not use them.
+The default run uses deterministic hash-projection embeddings and heuristic answer extraction. It runs without a model download or an API key. Kev, Ollama answers, LLM extraction and bge-small embeddings are optional and off by default; the hosted demo stays CPU-only and uses none of them.
 
 ## Engineering and evaluation
 
@@ -38,13 +38,44 @@ This independent project connects data engineering with information-retrieval ev
 | Ingestion and modeling | Deterministic passage IDs connect typed entities, relationships, and vector records across two stores. | [Storage schema](docs/ARCHITECTURE.md) |
 | Runtime controls | Input validation, bounded concurrency, isolated temporary stores, and explicit resource cleanup support interactive queries. | [Demo execution](src/demo.py) and [tests](tests/test_demo.py) |
 | Comparative evaluation | The graph-and-vector pipeline and dense baseline report retrieval recall, MRR, exact match, and token F1. | [Evaluation code](src/evaluation.py) and [run records](docs/example-results.json) |
-| Error analysis | Regression tests cover entity-ordering errors, irrelevant path extensions, and context headings entering answer candidates. | [Extraction tests](tests/test_extraction.py) and [answer tests](tests/test_synthesis.py) |
+| Error analysis | Regression tests cover entity-ordering errors, irrelevant path extensions, and context headings entering answer candidates. The MuSiQue runner sorts each wrong answer into extraction miss, linking miss, wrong path or answer error. | [Extraction tests](tests/test_extraction.py), [answer tests](tests/test_synthesis.py) and [error analysis](evals/error_analysis.py) |
+| Adaptive hop depth | An optional Kev yes/no check after each hop stops traversal early; the stop threshold is chosen on a dev split, and an unreachable Kev falls back to the fixed three-hop search. | [Kev client](src/kev.py) and [tests](tests/test_kev_hop_check.py) |
+| Model output validation | LLM extraction keeps only records that pass the schema, counts rejects, drops edges to unknown entities, and caches by prompt version, model and passage hash. | [LLM extraction](src/llm_extraction.py) and [tests](tests/test_llm_extraction.py) |
 
-The local suite contains 111 passing tests, including six Streamlit AppTest flows. These checks establish the behaviors exercised; the three synthetic benchmark cases do not establish general accuracy. See [verification scope](docs/VERIFICATION.md).
+The local suite includes six Streamlit AppTest flows. These checks establish the behaviors exercised; the three synthetic benchmark cases do not establish general accuracy. See [verification scope](docs/VERIFICATION.md).
 
-## Benchmark results
+## MuSiQue evaluation
 
-The included demonstration uses **11 documents and three synthetic questions**: two two-hop questions and one three-hop question.
+The real evaluation is a fixed 200-question sample of the MuSiQue answerable validation set, stratified by hop count (seed 20261214): 50 dev questions to pick the Kev threshold and 150 test questions for the reported numbers. MuSiQue is CC BY 4.0; the data file is not committed.
+
+| Configuration | All-support recall | MRR@5 | Exact match | Token F1 | Avg hops | Kev calls / query |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vector only | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
+| Graph + vector, 3 hops | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
+| Graph + vector, Kev stop | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
+| Graph + vector, 3 hops, LLM answer | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
+| Graph + vector, Kev stop, LLM answer | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
+
+Every number above will come from `results/musique/`, written by the runner; none is estimated. To reproduce, download `musique_ans_v1.0_dev.jsonl` from the [MuSiQue repository](https://github.com/StonyBrookNLP/musique), then:
+
+```bash
+python -m evals.sample_musique --data-file path/to/musique_ans_v1.0_dev.jsonl
+python -m evals.run_eval --data-file path/to/musique_ans_v1.0_dev.jsonl --embedding bge-small
+```
+
+Optional parts, each off unless you pass its flag:
+
+- `--kev-url http://127.0.0.1:8009` adds the Kev-stop rows. Kev-4B needs a GPU and is not on PyPI; install it from its GitHub repository and run its server yourself. `--kev-dollars-per-hour` adds a cost-per-query column.
+- `--ollama-model llama3.2:3b` adds the LLM-answer rows; with `--extractor llm` the same model also builds the graph, cached under `evals/extraction_cache/`.
+- `--limit 10` runs a quick slice. `--summary-only` rebuilds `results/musique/summary.md` from saved runs.
+
+Each run writes per-question JSONL, a threshold sweep CSV, an error analysis and `summary.md`.
+
+## Smoke test on the built-in examples
+
+The included demonstration uses **11 documents and three synthetic questions**: two two-hop questions and one three-hop question. `python -m evals.run_eval --smoke` runs the same three questions through the new runner. The table below comes from the original shared-corpus run.
+
+The new runner indexes each question with only its own passages, as MuSiQue does (about 20 per question there, 4 here). With so few passages, vector-only retrieves every supporting passage too (all-support recall 100% for both), so the difference shows in the answer: exact match 100% for graph + vector and 0% for vector only, on the same 3 questions. See [results/musique/summary.md](results/musique/summary.md).
 
 | Metric | Graph + vector | Vector baseline |
 | :--- | ---: | ---: |
@@ -52,7 +83,7 @@ The included demonstration uses **11 documents and three synthetic questions**: 
 | Answer exact match | 100% | 0% |
 | Answer token F1 | 100% | 0% |
 
-These are smoke-test results on the built-in examples, not a MuSiQue validation score or evidence of production performance. Both systems use the same embedding provider and heuristic generator; only the graph system supplies traversal paths.
+These are smoke-test results on three questions written for this corpus, so they show the pipeline works end to end, not that it is accurate. They are not a MuSiQue score or evidence of production performance. Both systems use the same embedding provider and heuristic generator; only the graph system supplies traversal paths.
 
 [Inspect the complete results](docs/example-results.json) or open the [standalone HTML report](docs/example-report.html) locally.
 
@@ -107,12 +138,18 @@ src/
   chunker.py       Passage boundaries and deterministic IDs
   extraction.py    Rule extraction and entity canonicalization
   storage.py       Kuzu graph and LanceDB vector stores
-  retrieval.py     Seed linking, graph traversal, and rank fusion
+  retrieval.py     Seed linking, graph traversal, optional hop check, and rank fusion
+  kev.py           Optional Kev client for the hop check
+  llm_extraction.py Validated, cached LLM extraction
   synthesis.py     Answer extraction and optional model adapters
   evaluation.py    Retrieval and answer metrics
   pipeline.py      End-to-end orchestration
   reporting.py     Validated results and terminal output
   report_html.py   Standalone HTML report
+evals/
+  sample_musique.py Fixed 200-question MuSiQue sample
+  run_eval.py      MuSiQue and smoke-test runner
+  error_analysis.py Failure categories for wrong answers
 scripts/
   run_musique_eval.py
 tests/             Unit and local integration tests

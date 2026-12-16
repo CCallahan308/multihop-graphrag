@@ -29,3 +29,6 @@ dist/
 
 # Streamlit credentials (the public demo needs none)
 .streamlit/secrets.toml
+
+# LLM extraction cache (rebuildable; may be large)
+evals/extraction_cache/
