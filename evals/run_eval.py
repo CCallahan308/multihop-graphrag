@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gc
 import json
 import math
 import statistics
@@ -40,6 +41,7 @@ if str(ROOT) not in sys.path:
 DEFAULT_OUT = ROOT / "results" / "musique"
 THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 RECALL_TOLERANCE = 0.01
+STORE_BUFFER_POOL_BYTES = 64 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -218,8 +220,11 @@ def run(args) -> Path:
 
     def build(sample):
         tmp = tempfile.TemporaryDirectory()
+        # One small store per question: cap Kuzu's buffer pool, whose default is most of the
+        # machine's RAM per database, so hundreds of stores do not exhaust memory.
         system = MultiHopGraphRAGSystem(storage_dir=str(Path(tmp.name) / "store"), embedding_provider=embedder,
-                                        clean_start=True, extractor=extractor)
+                                        clean_start=True, extractor=extractor,
+                                        buffer_pool_size=STORE_BUFFER_POOL_BYTES)
         chunks = system.ingest_documents(docs_by_sample[sample.sample_id])
         system.extract_and_index_knowledge(chunks)
         return tmp, system
@@ -248,6 +253,7 @@ def run(args) -> Path:
         finally:
             system.close()
             tmp.cleanup()
+            gc.collect()
 
     sweep: List[Dict] = []
     if kev and threshold is None:
@@ -304,6 +310,7 @@ def run(args) -> Path:
         finally:
             system.close()
             tmp.cleanup()
+            gc.collect()
 
     metrics = {}
     n = len(test_samples)

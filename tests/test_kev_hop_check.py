@@ -75,6 +75,13 @@ def test_client_maps_network_errors(error):
         client.evidence_answers("q", ["p"])
 
 
+def test_client_reports_http_status_without_body():
+    error = urllib.error.HTTPError("http://kev.test/v1/systemone", 422, "Unprocessable", {}, io.BytesIO(b"secret state"))
+    client = KevClient(KevSettings(), opener=_opener(error))
+    with pytest.raises(KevUnavailable, match=r"^Kev request failed: HTTP 422$"):
+        client.evidence_answers("q", ["p"])
+
+
 @pytest.mark.parametrize("kwargs", [{"url": "ftp://kev"}, {"timeout_s": 0}, {"timeout_s": float("nan")}])
 def test_settings_validation(kwargs):
     with pytest.raises(ValueError):

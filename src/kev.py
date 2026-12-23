@@ -84,6 +84,9 @@ class KevClient:
         try:
             with self._open(request, timeout=self.settings.timeout_s) as response:
                 payload = json.loads(response.read(MAX_RESPONSE_BYTES).decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            # Status code only: the error body could echo request content.
+            raise KevUnavailable(f"Kev request failed: HTTP {error.code}") from None
         except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, OSError, ValueError) as error:
             raise KevUnavailable(f"Kev request failed: {type(error).__name__}") from None
         answers = payload.get("answers") if isinstance(payload, dict) else None
