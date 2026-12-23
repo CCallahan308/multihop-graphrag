@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from src.embeddings import BaseEmbeddingProvider
 from src.kev import KevUnavailable, validate_threshold
@@ -48,6 +48,20 @@ class QueryEntityExtractor:
                 mentions.append(" ".join(words[:3]))
 
         return mentions
+
+
+# How many chunks to score against the query when ranking graph candidates.
+SIMILARITY_POOL = 200
+
+
+def rank_by_similarity(chunk_ids: Iterable[str], similarity: Dict[str, float]) -> List[str]:
+    """Order graph candidates for fusion: most similar to the query first.
+
+    Traversal returns an unordered set; fusing it in set order gave graph chunks
+    arbitrary ranks that changed between runs. Chunks outside the similarity
+    pool go last, ordered by ID so the result is deterministic.
+    """
+    return sorted(chunk_ids, key=lambda cid: (cid not in similarity, -similarity.get(cid, 0.0), cid))
 
 
 class HybridRetriever:
@@ -165,8 +179,9 @@ class HybridRetriever:
 
         # 2. Dense Semantic Retrieval (Top-10 chunks Rv), shared by every hop
         query_vector = self.embedding_provider.embed_query(query)
-        vector_results = self.vector_store.search_chunks(query_vector, top_k=10)
-        vector_chunk_ids = [cid for cid, _ in vector_results]
+        similarity_pool = self.vector_store.search_chunks(query_vector, top_k=SIMILARITY_POOL)
+        vector_chunk_ids = [cid for cid, _ in similarity_pool[:10]]
+        similarity = {cid: score for cid, score in similarity_pool}
 
         status = "off"
         probabilities: List[float] = []
@@ -176,7 +191,7 @@ class HybridRetriever:
             subgraph_paths, graph_chunks_set = self.graph_store.traverse_paths(
                 seed_names, min_weight=0.70, max_hops=depth, limit=20,
             )
-            graph_chunk_ids = list(graph_chunks_set)
+            graph_chunk_ids = rank_by_similarity(graph_chunks_set, similarity)
             # 4. Reciprocal Rank Fusion (RRF) -> Top-5 chunks
             top_chunks, fused_scores = self._fused_chunks(graph_chunk_ids, vector_chunk_ids)
             hop_limit_used = depth
@@ -190,7 +205,7 @@ class HybridRetriever:
                 subgraph_paths, graph_chunks_set = self.graph_store.traverse_paths(
                     seed_names, min_weight=0.70, max_hops=self.max_hops, limit=20,
                 )
-                graph_chunk_ids = list(graph_chunks_set)
+                graph_chunk_ids = rank_by_similarity(graph_chunks_set, similarity)
                 top_chunks, fused_scores = self._fused_chunks(graph_chunk_ids, vector_chunk_ids)
                 hop_limit_used = self.max_hops
                 break
