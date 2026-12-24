@@ -46,17 +46,25 @@ The local suite includes six Streamlit AppTest flows. These checks establish the
 
 ## MuSiQue evaluation
 
-The real evaluation is a fixed 200-question sample of the MuSiQue answerable validation set, stratified by hop count (seed 20261214): 50 dev questions to pick the Kev threshold and 150 test questions for the reported numbers. MuSiQue is CC BY 4.0; the data file is not committed.
+The real evaluation is a fixed 200-question sample of the MuSiQue answerable validation set, stratified by hop count (seed 20261214): 50 dev questions to pick the Kev threshold and 150 test questions for the reported numbers. MuSiQue is CC BY 4.0; the data file is not committed, while the sampled question IDs are in [evals/musique_sample.json](evals/musique_sample.json). [notebooks/kaggle_musique_eval.ipynb](notebooks/kaggle_musique_eval.ipynb) reruns everything on Kaggle's free GPUs.
 
 | Configuration | All-support recall | MRR@5 | Exact match | Token F1 | Avg hops | Kev calls / query |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Vector only | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
-| Graph + vector, 3 hops | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
-| Graph + vector, Kev stop | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
-| Graph + vector, 3 hops, LLM answer | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
-| Graph + vector, Kev stop, LLM answer | not yet run | not yet run | not yet run | not yet run | not yet run | not yet run |
+| Vector only | 33.3% | 0.826 | 0.7% | 2.5% | 0.00 | 0.00 |
+| Graph + vector, 3 hops | 30.0% | 0.666 | 0.7% | 3.1% | 3.00 | 0.00 |
+| Graph + vector, Kev stop | 30.7% | 0.675 | 2.0% | 4.7% | 2.51 | 1.77 |
+| Graph + vector, 3 hops, LLM answer | 30.0% | 0.668 | 12.0% | 19.1% | 3.00 | 0.00 |
+| Graph + vector, Kev stop, LLM answer | 30.0% | 0.678 | 10.7% | 17.7% | 2.52 | 1.77 |
 
-Every number above will come from `results/musique/`, written by the runner; none is estimated. To reproduce, download `musique_ans_v1.0_dev.jsonl` from the [MuSiQue repository](https://github.com/StonyBrookNLP/musique), then:
+Run completed on Kaggle by 23 December 2026 (two Tesla T4 GPUs), commit `f87eb65`, 150 test questions: bge-small embeddings, rule-based extraction, Kev-0.8B for the stop check (Kev-4B ran out of GPU memory on a T4 at full input size), Ollama `llama3.2:3b` for the LLM answers. The Kev threshold, 0.40, was the dev-split choice. 8 of 300 LLM answer calls failed or timed out and fell back to the heuristic answer.
+
+What the run shows:
+
+- **Graph traversal did not beat the dense baseline on retrieval here.** Vector only found every supporting passage for 33.3% of questions, against 30.0% for graph + vector, and ranked better (MRR@5 0.826 vs 0.666). With rule-based extraction the graph adds paths that are often wrong: of 147 wrong answers in the Kev-stop configuration, 81 followed a wrong path and 23 failed to link the question to an entity.
+- **The Kev stop check cut traversal by 16% without losing recall.** Average hops fell from 3.00 to 2.51, with all-support recall 30.7% against 30.0% for the fixed three hops, at 1.77 Kev calls per question.
+- **Answer extraction is the weakest stage.** The heuristic extractor scores 0.7% to 2.0% exact match. An LLM answer on the same retrieved passages raises that to 10.7% to 12.0% and token F1 to 17.7% to 19.1%.
+
+Every number above comes from [results/musique/summary.md](results/musique/summary.md), written by the runner; none is estimated. Per-question rows, the threshold sweep and the error analysis are in [results/musique/](results/musique/). To reproduce, download `musique_ans_v1.0_dev.jsonl` from the [MuSiQue repository](https://github.com/StonyBrookNLP/musique), then:
 
 ```bash
 python -m evals.sample_musique --data-file path/to/musique_ans_v1.0_dev.jsonl
@@ -65,7 +73,7 @@ python -m evals.run_eval --data-file path/to/musique_ans_v1.0_dev.jsonl --embedd
 
 Optional parts, each off unless you pass its flag:
 
-- `--kev-url http://127.0.0.1:8009` adds the Kev-stop rows. Kev-4B needs a GPU and is not on PyPI; install it from its GitHub repository and run its server yourself. `--kev-dollars-per-hour` adds a cost-per-query column.
+- `--kev-url http://127.0.0.1:8009` adds the Kev-stop rows. Kev needs a GPU and is not on PyPI; install it from its GitHub repository and run its server yourself. On a 16 GB T4, Kev-0.8B fits and Kev-4B runs out of memory at full input size. `--kev-dollars-per-hour` adds a cost-per-query column.
 - `--ollama-model llama3.2:3b` adds the LLM-answer rows; with `--extractor llm` the same model also builds the graph, cached under `evals/extraction_cache/`.
 - `--limit 10` runs a quick slice. `--summary-only` rebuilds `results/musique/summary.md` from saved runs.
 
