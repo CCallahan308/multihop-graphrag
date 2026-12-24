@@ -31,6 +31,17 @@ Checked on Linux with Python 3.13 and the pinned versions in `constraints.txt` (
 | Smoke eval (`python -m evals.run_eval --smoke`) | Ran. 3 questions, per-question stores: all-support recall 100% for both systems; exact match 100% graph + vector vs 0% vector only. |
 | MuSiQue, Kev, Ollama, LLM extraction, bge-small | Not run. No GPU, and the model and dataset hosts were not reachable from the build environment. |
 
+## MuSiQue run on Kaggle (completed 23 December 2026)
+
+Run by the notebook `notebooks/kaggle_musique_eval.ipynb` at commit `f87eb65` on two Tesla T4 GPUs. The full eval step took 69.9 minutes.
+
+| Check | Observed result |
+| :--- | :--- |
+| Test suite inside the run | Passed before the eval started (the notebook stops on a failure). |
+| Kev | Kev-4B answered a small request but ran out of GPU memory on a full-size one; the notebook fell back to Kev-0.8B, which answered every check (0 dev failures). |
+| Full eval | Completed with no error: 50 dev and 150 test questions, five configurations. Results in `results/musique/`. |
+| LLM answers | 300 calls; 8 failed or timed out and used the heuristic answer instead. |
+
 The rendering checks cover the layout and interactions listed above. They do not constitute a full accessibility audit. Screen-reader behavior and other browsers were not tested.
 
 Streamlit Cloud, Linux, and the live portfolio iframe remain unverified. See the [deployment and integration guide](STREAMLIT.md) for the hosted checks.
