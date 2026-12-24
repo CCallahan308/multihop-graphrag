@@ -203,10 +203,13 @@ def run(args) -> Path:
     extractor = None
     extractor_label = "Rule-based"
     if args.extractor == "llm":
-        if ollama is None:
-            raise SystemExit("--extractor llm needs --ollama-model")
-        extractor = ValidatedLLMExtractor(ollama, model_label=f"ollama:{args.ollama_model}", cache_dir=args.cache_dir)
-        extractor_label = f"LLM ({args.ollama_model}), validated and cached"
+        extraction_model = args.extractor_model or args.ollama_model
+        if extraction_model is None:
+            raise SystemExit("--extractor llm needs --extractor-model or --ollama-model")
+        # A separate client keeps extraction calls out of the answer-call counts.
+        extraction_llm = OllamaProvider(model=extraction_model, endpoint=args.ollama_url, timeout=args.ollama_timeout)
+        extractor = ValidatedLLMExtractor(extraction_llm, model_label=f"ollama:{extraction_model}", cache_dir=args.cache_dir)
+        extractor_label = f"LLM ({extraction_model}), validated and cached"
 
     active = [c for c in CONFIGS if (c.retrieval != "graph_kev" or kev) and (c.answers != "llm" or ollama)]
     heuristic = SynthesisGenerator()
@@ -432,7 +435,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument("--kev-timeout", type=float, default=10.0)
     parser.add_argument("--kev-threshold", type=float, help="Skip the dev sweep and use this threshold")
     parser.add_argument("--kev-dollars-per-hour", type=float, help="GPU price, to report Kev cost per query")
-    parser.add_argument("--ollama-model", help="Ollama model for answers and LLM extraction, for example llama3.2:3b")
+    parser.add_argument("--ollama-model", help="Ollama model for LLM answers, for example qwen2.5:7b")
+    parser.add_argument("--extractor-model", help="Ollama model for --extractor llm; defaults to --ollama-model")
     parser.add_argument("--ollama-url", default="http://localhost:11434/api/generate")
     parser.add_argument("--ollama-timeout", type=float, default=60.0)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
