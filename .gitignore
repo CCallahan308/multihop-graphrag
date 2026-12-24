@@ -32,3 +32,6 @@ dist/
 
 # LLM extraction cache (rebuildable; may be large)
 evals/extraction_cache/
+
+# CodeGraph local index (rebuilt per machine with `codegraph init`)
+.codegraph/
