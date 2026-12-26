@@ -37,6 +37,7 @@ _SAFE_KEY = re.compile(r"[^A-Za-z0-9_.-]")
 class ExtractionStats:
     chunks: int = 0
     cache_hits: int = 0
+    cache_misses: int = 0
     model_calls: int = 0
     failed_chunks: int = 0
     entities_kept: int = 0
@@ -117,6 +118,7 @@ class ValidatedLLMExtractor:
         model_label: str,
         cache_dir: Optional[Path] = None,
         fallback_extractor: Optional[RuleBasedExtractor] = None,
+        cache_only: bool = False,
     ) -> None:
         if not model_label.strip():
             raise ValueError("model_label is required so cached results stay tied to one model")
@@ -125,6 +127,11 @@ class ValidatedLLMExtractor:
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         self.fallback_extractor = fallback_extractor or RuleBasedExtractor()
         self.stats = ExtractionStats()
+        # With cache_only, a chunk missing from the cache uses the fallback extractor
+        # instead of calling the model; such chunks are counted as cache_misses.
+        if cache_only and cache_dir is None:
+            raise ValueError("cache_only needs a cache_dir")
+        self.cache_only = cache_only
         if self.cache_dir is not None:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -150,6 +157,10 @@ class ValidatedLLMExtractor:
                 return result
             except (OSError, ValueError, KeyError, TypeError, ValidationError):
                 logger.warning("Ignoring unreadable extraction cache file %s", cache_path.name)
+
+        if self.cache_only:
+            self.stats.cache_misses += 1
+            return self.fallback_extractor.extract(chunk)
 
         self.stats.model_calls += 1
         try:

@@ -30,6 +30,11 @@ from src.synthesis import SynthesisGenerator
 logger = logging.getLogger(__name__)
 
 
+def default_chunker() -> DeterministicChunker:
+    """The chunker every pipeline uses; shared so tools that pre-build caches split text identically."""
+    return DeterministicChunker(min_tokens=256, max_tokens=512, overlap_tokens=64)
+
+
 class MultiHopGraphRAGSystem:
     """Integrated Multi-Hop GraphRAG and Plain RAG pipeline."""
 
@@ -60,7 +65,7 @@ class MultiHopGraphRAGSystem:
         os.makedirs(self.lance_dir, exist_ok=True)
 
         self.embedding_provider = embedding_provider or HashProjectionEmbedding(dimension=384)
-        self.chunker = DeterministicChunker(min_tokens=256, max_tokens=512, overlap_tokens=64)
+        self.chunker = default_chunker()
         # Any object with extract(chunk) -> ExtractionResult; rule-based by default.
         self.extractor = extractor or RuleBasedExtractor()
         self.canonicalizer = EntityCanonicalizer(

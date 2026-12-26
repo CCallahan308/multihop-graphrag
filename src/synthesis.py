@@ -237,17 +237,25 @@ class OllamaProvider:
         model: str = "llama3:8b",
         endpoint: str = "http://localhost:11434/api/generate",
         timeout: float = 30.0,
+        num_predict: Optional[int] = None,
     ) -> None:
+        if num_predict is not None and (isinstance(num_predict, bool) or not isinstance(num_predict, int) or num_predict < 1):
+            raise ValueError("num_predict must be a positive integer or None")
         self.model = model
         self.endpoint = endpoint
         self.timeout = timeout
+        # Caps the reply length, so a model that never stops writing ends in seconds instead of timing out.
+        self.num_predict = num_predict
 
     def __call__(self, prompt: str) -> str:
+        options: Dict[str, Any] = {"temperature": 0.0}
+        if self.num_predict is not None:
+            options["num_predict"] = self.num_predict
         payload = {
             "model": self.model,
             "prompt": prompt,
             "stream": False,
-            "options": {"temperature": 0.0},
+            "options": options,
         }
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
