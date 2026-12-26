@@ -14,7 +14,7 @@ class _Stats:
 
 def _fake_extractor(seen):
     class FakeExtractor(RuleBasedExtractor):
-        def __init__(self, llm, model_label, cache_dir):
+        def __init__(self, llm, model_label, cache_dir, cache_only=False):
             super().__init__()
             seen.append((llm.model, model_label))
             self.stats = _Stats()

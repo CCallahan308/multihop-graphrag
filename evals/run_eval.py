@@ -207,9 +207,14 @@ def run(args) -> Path:
         if extraction_model is None:
             raise SystemExit("--extractor llm needs --extractor-model or --ollama-model")
         # A separate client keeps extraction calls out of the answer-call counts.
-        extraction_llm = OllamaProvider(model=extraction_model, endpoint=args.ollama_url, timeout=args.ollama_timeout)
-        extractor = ValidatedLLMExtractor(extraction_llm, model_label=f"ollama:{extraction_model}", cache_dir=args.cache_dir)
+        extraction_llm = OllamaProvider(model=extraction_model, endpoint=args.ollama_url,
+                                        timeout=args.extractor_timeout or args.ollama_timeout,
+                                        num_predict=args.extractor_num_predict)
+        extractor = ValidatedLLMExtractor(extraction_llm, model_label=f"ollama:{extraction_model}", cache_dir=args.cache_dir,
+                                          cache_only=args.extraction_cache_only)
         extractor_label = f"LLM ({extraction_model}), validated and cached"
+        if args.extraction_cache_only:
+            extractor_label += "; passages missing from the cache used rule-based extraction"
 
     active = [c for c in CONFIGS if (c.retrieval != "graph_kev" or kev) and (c.answers != "llm" or ollama)]
     heuristic = SynthesisGenerator()
@@ -437,6 +442,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument("--kev-dollars-per-hour", type=float, help="GPU price, to report Kev cost per query")
     parser.add_argument("--ollama-model", help="Ollama model for LLM answers, for example qwen2.5:7b")
     parser.add_argument("--extractor-model", help="Ollama model for --extractor llm; defaults to --ollama-model")
+    parser.add_argument("--extractor-timeout", type=float, help="Seconds per extraction call; defaults to --ollama-timeout")
+    parser.add_argument("--extractor-num-predict", type=int, help="Cap on tokens per extraction reply")
+    parser.add_argument("--extraction-cache-only", action="store_true",
+                        help="Never call the model for extraction; uncached passages use rule-based extraction")
     parser.add_argument("--ollama-url", default="http://localhost:11434/api/generate")
     parser.add_argument("--ollama-timeout", type=float, default=60.0)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
@@ -449,6 +458,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
             parser.error("--sample-file is missing; run python -m evals.sample_musique first")
     if args.limit < 0:
         parser.error("--limit must be zero or positive")
+    if args.extractor_timeout is not None and not 1 <= args.extractor_timeout <= 600:
+        parser.error("--extractor-timeout must be between 1 and 600 seconds")
+    if args.extractor_num_predict is not None and args.extractor_num_predict < 1:
+        parser.error("--extractor-num-predict must be positive")
+    if args.extraction_cache_only and args.extractor != "llm":
+        parser.error("--extraction-cache-only needs --extractor llm")
     if args.kev_threshold is not None and not 0.0 <= args.kev_threshold <= 1.0:
         parser.error("--kev-threshold must be between 0 and 1")
     if args.kev_dollars_per_hour is not None and args.kev_dollars_per_hour < 0:

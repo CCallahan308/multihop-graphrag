@@ -75,6 +75,7 @@ Optional parts, each off unless you pass its flag:
 
 - `--kev-url http://127.0.0.1:8009` adds the Kev-stop rows. Kev needs a GPU and is not on PyPI; install it from its GitHub repository and run its server yourself. On a 16 GB T4, Kev-0.8B fits and Kev-4B runs out of memory at full input size. `--kev-dollars-per-hour` adds a cost-per-query column.
 - `--ollama-model llama3.2:3b` adds the LLM-answer rows; with `--extractor llm` the same model also builds the graph, cached under `evals/extraction_cache/`.
+- `python -m evals.prebuild_extraction_cache` builds that graph cache up front, in parallel across one or more Ollama servers, with a per-call token cap and an overall time limit. Run the eval afterwards with `--extraction-cache-only` so it never waits on graph building; passages missing from the cache use rule-based extraction and are counted as `cache_misses`.
 - `--limit 10` runs a quick slice. `--summary-only` rebuilds `results/musique/summary.md` from saved runs.
 
 Each run writes per-question JSONL, a threshold sweep CSV, an error analysis and `summary.md`.
